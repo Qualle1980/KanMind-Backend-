@@ -1,0 +1,2 @@
+"""Board API routes."""
+urlpatterns = []

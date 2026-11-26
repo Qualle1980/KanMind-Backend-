@@ -4,3 +4,7 @@ __pycache__/
 *.pyc
 db.sqlite3
 /.dev-credentials.txt
+.env.*
+!.env.example
+.coverage
+htmlcov/
