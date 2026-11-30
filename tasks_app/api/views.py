@@ -1,7 +1,11 @@
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import generics
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import (
+    NotFound,
+    PermissionDenied,
+    ValidationError,
+)
 from rest_framework.permissions import IsAuthenticated
 
 from tasks_app.models import Task, Comment
@@ -11,6 +15,12 @@ from .serializers import (
     TaskUpdateSerializer,
     CommentSerializer,
 )
+
+
+def validate_delete_id(value):
+    """Reject malformed numeric IDs before a deletion lookup."""
+    if not value.isascii() or not value.isdecimal():
+        raise ValidationError("Invalid ID.")
 
 
 class TaskCreateView(generics.CreateAPIView):
@@ -58,6 +68,16 @@ class TaskDetailView(generics.UpdateAPIView, generics.DestroyAPIView):
     permission_classes = [IsAuthenticated, IsTaskBoardMemberOrCreator]
     http_method_names = ["patch", "delete", "options"]
 
+    def get_object(self):
+        """Validate the task ID before retrieving the task."""
+        try:
+            validate_delete_id(self.kwargs["pk"])
+        except ValidationError:
+            if self.request.method != "DELETE":
+                raise NotFound() from None
+            raise
+        return super().get_object()
+
 
 class CommentListCreateView(generics.ListCreateAPIView):
     """List and create comments for a task."""
@@ -90,6 +110,12 @@ class CommentDeleteView(generics.DestroyAPIView):
     serializer_class = CommentSerializer
     permission_classes = [IsAuthenticated, IsCommentAuthor]
     lookup_url_kwarg = 'comment_id'
+
+    def get_object(self):
+        """Validate both IDs before retrieving the comment for deletion."""
+        validate_delete_id(self.kwargs["task_id"])
+        validate_delete_id(self.kwargs["comment_id"])
+        return super().get_object()
 
     def get_queryset(self):
         """Restrict comment deletion to the task in the URL."""

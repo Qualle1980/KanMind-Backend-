@@ -23,7 +23,7 @@ urlpatterns = [
         TaskReviewingListView.as_view(),
         name='task-reviewing',
     ),
-    path('tasks/<int:pk>/', TaskDetailView.as_view(), name='task-detail'),
+    path('tasks/<str:pk>/', TaskDetailView.as_view(), name='task-detail'),
 
     # Comment endpoints
     path(
@@ -32,7 +32,7 @@ urlpatterns = [
         name='comment-list-create'
     ),
     path(
-        'tasks/<int:task_id>/comments/<int:comment_id>/',
+        'tasks/<str:task_id>/comments/<str:comment_id>/',
         CommentDeleteView.as_view(),
         name='comment-delete'
     ),

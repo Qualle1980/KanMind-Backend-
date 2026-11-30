@@ -70,6 +70,35 @@ class TaskAPITests(APITestCase):
         self.client.force_authenticate(self.owner)
         self.assertEqual(self.client.delete(url).status_code, 204)
 
+    def test_delete_invalid_task_id(self):
+        """Reject malformed IDs without deleting an existing task."""
+        task = self.create_task()
+        for value in ('invalid', '-1', f'+{task.id}'):
+            response = self.client.delete(f'/api/tasks/{value}/')
+            self.assertEqual(response.status_code, 400)
+        self.assertTrue(Task.objects.filter(pk=task.pk).exists())
+
+    def test_delete_missing_task(self):
+        """Return not found for a valid but nonexistent task ID."""
+        response = self.client.delete('/api/tasks/999999/')
+        self.assertEqual(response.status_code, 404)
+
+    def test_delete_invalid_task_id_without_token(self):
+        """Require authentication before validating a task ID."""
+        self.client.force_authenticate(user=None)
+        response = self.client.delete('/api/tasks/invalid/')
+        self.assertEqual(response.status_code, 401)
+
+    def test_patch_invalid_task_id(self):
+        """Keep malformed update IDs from addressing existing tasks."""
+        task = self.create_task()
+        response = self.client.patch(
+            f'/api/tasks/+{task.id}/', {'title': 'Changed'}, format='json'
+        )
+        self.assertEqual(response.status_code, 404)
+        task.refresh_from_db()
+        self.assertEqual(task.title, 'Test')
+
     def test_outsider_denied(self):
         task = self.create_task()
         self.client.force_authenticate(self.outsider)
@@ -209,6 +238,30 @@ class CommentAPITests(APITestCase):
             f'{self.url}{comment.id}/'
         )
         self.assertEqual(response.status_code, 204)
+
+    def test_delete_invalid_comment_ids(self):
+        """Reject malformed task or comment IDs during deletion."""
+        comment = Comment.objects.create(
+            task=self.task, author=self.author, content='Keep me'
+        )
+        urls = (
+            f'{self.url}invalid/',
+            f'/api/tasks/invalid/comments/{comment.id}/',
+        )
+        for url in urls:
+            self.assertEqual(self.client.delete(url).status_code, 400)
+        self.assertTrue(Comment.objects.filter(pk=comment.pk).exists())
+
+    def test_delete_missing_comment(self):
+        """Return not found for a valid but nonexistent comment ID."""
+        response = self.client.delete(f'{self.url}999999/')
+        self.assertEqual(response.status_code, 404)
+
+    def test_delete_invalid_comment_id_without_token(self):
+        """Require authentication before validating comment IDs."""
+        self.client.force_authenticate(user=None)
+        response = self.client.delete(f'{self.url}invalid/')
+        self.assertEqual(response.status_code, 401)
 
     def test_owner_cannot_delete_comment(self):
         comment = Comment.objects.create(
