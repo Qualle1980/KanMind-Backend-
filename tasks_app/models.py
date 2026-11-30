@@ -60,6 +60,7 @@ class Task(models.Model):
     due_date = models.DateField()
 
     def __str__(self):
+        """Return the task title."""
         return self.title
 
 
@@ -79,4 +80,5 @@ class Comment(models.Model):
         ordering = ['created_at', 'id']
 
     def __str__(self):
+        """Return the comment content."""
         return self.content

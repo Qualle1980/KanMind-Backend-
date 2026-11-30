@@ -6,7 +6,10 @@ from tasks_app.models import Comment, Task
 
 
 class TaskAPITests(APITestCase):
+    """Verify task creation, assignments and access permissions."""
+
     def setUp(self):
+        """Prepare users, a board and valid task data."""
         self.owner = User.objects.create_user(username='owner')
         self.member = User.objects.create_user(username='member')
         self.outsider = User.objects.create_user(username='outsider')
@@ -21,12 +24,14 @@ class TaskAPITests(APITestCase):
         }
 
     def create_task(self):
+        """Create a task assigned to the board member."""
         return Task.objects.create(
             board=self.board, creator=self.member, title='Test',
             assignee=self.member, reviewer=self.member, due_date='2026-12-01'
         )
 
     def test_create_and_list(self):
+        """Verify task creation and both assignment lists."""
         response = self.client.post('/api/tasks/', self.payload, format='json')
         self.assertEqual(response.status_code, 201, response.data)
         self.assertEqual(response.data['assignee']['id'], self.member.id)
@@ -39,6 +44,7 @@ class TaskAPITests(APITestCase):
             self.assertEqual(len(response.data), 1)
 
     def test_comment_count(self):
+        """Verify comment counts in task and board responses."""
         task = self.create_task()
         Comment.objects.create(task=task, author=self.member, content='Test')
         response = self.client.get('/api/tasks/assigned-to-me/')
@@ -47,6 +53,7 @@ class TaskAPITests(APITestCase):
         self.assertEqual(response.data['tasks'][0]['comments_count'], 1)
 
     def test_patch_and_board_change(self):
+        """Allow task updates but reject changes to the board."""
         task = self.create_task()
         url = f'/api/tasks/{task.id}/'
         response = self.client.patch(
@@ -61,6 +68,7 @@ class TaskAPITests(APITestCase):
         self.assertEqual(response.status_code, 400, response.data)
 
     def test_delete_permissions(self):
+        """Restrict task deletion to authorized users."""
         task = self.create_task()
         other = User.objects.create_user(username='other')
         self.board.members.add(other)
@@ -100,6 +108,7 @@ class TaskAPITests(APITestCase):
         self.assertEqual(task.title, 'Test')
 
     def test_outsider_denied(self):
+        """Deny task access to users outside the board."""
         task = self.create_task()
         self.client.force_authenticate(self.outsider)
         response = self.client.post(
@@ -114,6 +123,7 @@ class TaskAPITests(APITestCase):
         self.assertEqual(response.data, [])
 
     def test_invalid_assignment_and_board(self):
+        """Reject invalid assignments and missing boards."""
         payload = {**self.payload, 'assignee_id': self.outsider.id}
         response = self.client.post('/api/tasks/', payload, format='json')
         self.assertEqual(response.status_code, 400)
@@ -122,11 +132,13 @@ class TaskAPITests(APITestCase):
         self.assertEqual(response.status_code, 404)
 
     def test_unauthenticated(self):
+        """Require authentication for the reviewing endpoint."""
         self.client.force_authenticate(user=None)
         response = self.client.get('/api/tasks/reviewing/')
         self.assertEqual(response.status_code, 401)
 
     def test_owner_without_membership_cannot_create_task(self):
+        """Prevent task creation by owners without membership."""
         self.client.force_authenticate(self.owner)
         self.board.members.clear()
         payload = {
@@ -140,6 +152,7 @@ class TaskAPITests(APITestCase):
         self.assertEqual(response.status_code, 403)
 
     def test_owner_without_membership_cannot_update_task(self):
+        """Prevent task updates by owners without membership."""
         task = self.create_task()
         self.client.force_authenticate(self.owner)
         response = self.client.patch(
@@ -151,6 +164,8 @@ class TaskAPITests(APITestCase):
 
 
 class CommentAPITests(APITestCase):
+    """Verify comment operations and author permissions."""
+
     def setUp(self):
         """Prepare the comment API test environment."""
         self.create_test_users()
@@ -187,6 +202,7 @@ class CommentAPITests(APITestCase):
         )
 
     def test_create_comment(self):
+        """Create a comment with the authenticated author."""
         response = self.client.post(
             self.url,
             {'content': 'Test comment'},
@@ -199,6 +215,7 @@ class CommentAPITests(APITestCase):
         )
 
     def test_list_comments(self):
+        """Return comments belonging to the requested task."""
         Comment.objects.create(
             task=self.task,
             author=self.author,
@@ -209,6 +226,7 @@ class CommentAPITests(APITestCase):
         self.assertEqual(len(response.data), 1)
 
     def test_empty_comment(self):
+        """Reject comments with empty content."""
         response = self.client.post(
             self.url,
             {'content': ''},
@@ -217,6 +235,7 @@ class CommentAPITests(APITestCase):
         self.assertEqual(response.status_code, 400)
 
     def test_outsider_denied(self):
+        """Prevent outsiders from reading or creating comments."""
         self.client.force_authenticate(self.outsider)
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 403)
@@ -229,6 +248,7 @@ class CommentAPITests(APITestCase):
         self.assertEqual(response.status_code, 403)
 
     def test_delete_comment(self):
+        """Allow authors to delete their own comments."""
         comment = Comment.objects.create(
             task=self.task,
             author=self.author,
@@ -264,6 +284,7 @@ class CommentAPITests(APITestCase):
         self.assertEqual(response.status_code, 401)
 
     def test_owner_cannot_delete_comment(self):
+        """Prevent owners from deleting comments by other users."""
         comment = Comment.objects.create(
             task=self.task,
             author=self.author,
@@ -276,11 +297,13 @@ class CommentAPITests(APITestCase):
         self.assertEqual(response.status_code, 403)
 
     def test_unauthenticated(self):
+        """Require authentication for comment requests."""
         self.client.force_authenticate(user=None)
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 401)
 
     def test_task_not_found(self):
+        """Return not found when the task does not exist."""
         response = self.client.get(
             '/api/tasks/999999/comments/'
         )
