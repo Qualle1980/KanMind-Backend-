@@ -55,23 +55,31 @@ class TaskSerializer(TaskSummarySerializer):
         return value
 
     def validate(self, attrs):
-        """Ensure assigned users belong to the board."""
-        if self.instance is not None:
-            if 'board' in self.initial_data:
-                raise serializers.ValidationError(
-                    {'board': 'The board cannot be changed.'}
-                )
-            board = self.instance.board
-        else:
-            board = Board.objects.get(pk=attrs['board_id'])
+        """Validate task assignments against the selected board."""
+        board = self.get_validation_board(attrs)
+        self.validate_board_members(attrs, board)
+        return attrs
 
+    def get_validation_board(self, attrs):
+        """Return the board and prevent changes to its ID."""
+        if self.instance is None:
+            return Board.objects.get(pk=attrs['board_id'])
+        if 'board' in self.initial_data:
+            raise serializers.ValidationError(
+                {'board': 'The board cannot be changed.'}
+            )
+        return self.instance.board
+
+    def validate_board_members(self, attrs, board):
+        """Ensure the assignee and reviewer are board members."""
         for field in ('assignee', 'reviewer'):
             user = attrs.get(field, getattr(self.instance, field, None))
-            if user is not None and not board.members.filter(pk=user.id).exists():
+            if user is None:
+                continue
+            if not board.members.filter(pk=user.id).exists():
                 raise serializers.ValidationError(
                     {field + '_id': 'The user must be a board member.'}
                 )
-        return attrs
 
 
 class TaskUpdateSerializer(TaskSerializer):
