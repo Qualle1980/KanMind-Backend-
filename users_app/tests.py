@@ -29,7 +29,9 @@ class RegistrationAPITests(APITestCase):
         token = Token.objects.get(user=user)
         self.assertEqual(response.data["token"], token.key)
         self.assertTrue(user.check_password(self.payload["password"]))
-        self.assertEqual(set(response.data), {"token", "fullname", "email", "user_id"})
+        self.assertEqual(set(response.data), {
+            "token", "fullname", "email", "user_id"
+        })
 
     def test_password_mismatch(self):
         """Reject different passwords without creating an account."""
@@ -61,6 +63,70 @@ class RegistrationAPITests(APITestCase):
 
     def test_short_password(self):
         """Reject passwords below the configured minimum length."""
-        payload = {**self.payload, "password": "short", "repeated_password": "short"}
+        payload = {
+            **self.payload, "password": "short", "repeated_password": "short"
+        }
         response = self.client.post(self.url, payload, format="json")
         self.assertEqual(response.status_code, 400)
+
+
+class LoginAPITests(APITestCase):
+    """Verify login credentials and token authentication."""
+
+    def setUp(self):
+        """Create an account and valid login credentials."""
+        self.url = "/api/login/"
+        self.payload = {
+            "email": "max@example.com", "password": "ExamplePassword123"
+        }
+        self.user = User.objects.create_user(
+            username=self.payload["email"],
+            email=self.payload["email"],
+            password=self.payload["password"],
+            first_name="Max", last_name="Mustermann"
+        )
+
+    def test_login_success(self):
+        """Return the documented authentication response."""
+        response = self.client.post(self.url, self.payload, format="json")
+        self.assertEqual(response.status_code, 200)
+        token = Token.objects.get(user=self.user)
+        self.assertEqual(response.data, {
+            "token": token.key,
+            "fullname": "Max Mustermann",
+            "email": self.user.email,
+            "user_id": self.user.pk,
+        })
+
+    def test_existing_token_is_reused(self):
+        """Return the existing token on another successful login."""
+        token = Token.objects.create(user=self.user)
+        response = self.client.post(self.url, self.payload, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["token"], token.key)
+
+    def test_wrong_password(self):
+        """Reject incorrect login credentials."""
+        payload = {**self.payload, "password": "WrongPassword123"}
+        response = self.client.post(self.url, payload, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Token.objects.filter(user=self.user).exists())
+
+    def test_unknown_email(self):
+        """Reject login for an unknown account."""
+        payload = {**self.payload, "email": "unknown@example.com"}
+        response = self.client.post(self.url, payload, format="json")
+        self.assertEqual(response.status_code, 400)
+
+    def test_missing_password(self):
+        """Require a password for login."""
+        response = self.client.post(
+            self.url, {"email": self.user.email}, format="json"
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_login_email_case(self):
+        """Allow login regardless of email letter case."""
+        payload = {**self.payload, "email": "MAX@example.com"}
+        response = self.client.post(self.url, payload, format="json")
+        self.assertEqual(response.status_code, 200)
