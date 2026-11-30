@@ -1,0 +1,88 @@
+from django.db.models import Q
+from django.shortcuts import get_object_or_404
+from rest_framework import generics
+from rest_framework.exceptions import PermissionDenied
+from rest_framework.permissions import IsAuthenticated
+
+from tasks_app.models import Task, Comment
+from .permissions import IsTaskBoardMemberOrCreator, IsCommentAuthor
+from .serializers import TaskSerializer, TaskUpdateSerializer, CommentSerializer
+
+
+class TaskCreateView(generics.CreateAPIView):
+    """Create a task on an accessible board."""
+
+    serializer_class = TaskSerializer
+    permission_classes = [IsAuthenticated]
+
+    def perform_create(self, serializer):
+        serializer.save(creator=self.request.user)
+
+
+class TaskAssignmentListView(generics.ListAPIView):
+    """List tasks assigned to the authenticated user."""
+
+    serializer_class = TaskSerializer
+    permission_classes = [IsAuthenticated]
+    assignment_field = "assignee"
+
+    def get_queryset(self):
+        user = self.request.user
+        return (
+            Task.objects.filter(
+                Q(board__owner=user) | Q(board__members=user),
+                **{self.assignment_field: user}
+            )
+            .distinct()
+            .order_by("id")
+        )
+
+
+class TaskReviewingListView(TaskAssignmentListView):
+    """List tasks to review."""
+
+    assignment_field = "reviewer"
+
+
+class TaskDetailView(generics.UpdateAPIView, generics.DestroyAPIView):
+    """Update or delete an existing task."""
+
+    queryset = Task.objects.all()
+    serializer_class = TaskUpdateSerializer
+    permission_classes = [IsAuthenticated, IsTaskBoardMemberOrCreator]
+    http_method_names = ["patch", "delete", "options"]
+
+
+class CommentListCreateView(generics.ListCreateAPIView):
+    """List and create comments for a task."""
+
+    serializer_class = CommentSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_task(self):
+        task = get_object_or_404(Task, pk=self.kwargs["task_id"])
+
+        if not task.board.members.filter(pk=self.request.user.id).exists():
+            raise PermissionDenied("You are not a member of this board.")
+
+        return task
+
+    def get_queryset(self):
+        task = self.get_task()
+        return task.comments.all().order_by("created_at", "id")
+
+    def perform_create(self, serializer):
+        serializer.save(task=self.get_task(), author=self.request.user)
+
+
+class CommentDeleteView(generics.DestroyAPIView):
+    """Allow authors to delete their own comments."""
+
+    serializer_class = CommentSerializer
+    permission_classes = [IsAuthenticated, IsCommentAuthor]
+    lookup_url_kwarg = 'comment_id'
+
+    def get_queryset(self):
+        return Comment.objects.filter(
+            task_id=self.kwargs['task_id']
+        )
