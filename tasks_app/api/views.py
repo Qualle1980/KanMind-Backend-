@@ -20,6 +20,7 @@ class TaskCreateView(generics.CreateAPIView):
     permission_classes = [IsAuthenticated]
 
     def perform_create(self, serializer):
+        """Assign the authenticated user as the task creator."""
         serializer.save(creator=self.request.user)
 
 
@@ -31,6 +32,7 @@ class TaskAssignmentListView(generics.ListAPIView):
     assignment_field = "assignee"
 
     def get_queryset(self):
+        """Return assigned tasks on boards accessible to the user."""
         user = self.request.user
         return (
             Task.objects.filter(
@@ -64,6 +66,7 @@ class CommentListCreateView(generics.ListCreateAPIView):
     permission_classes = [IsAuthenticated]
 
     def get_task(self):
+        """Retrieve the task and verify board membership."""
         task = get_object_or_404(Task, pk=self.kwargs["task_id"])
 
         if not task.board.members.filter(pk=self.request.user.id).exists():
@@ -72,10 +75,12 @@ class CommentListCreateView(generics.ListCreateAPIView):
         return task
 
     def get_queryset(self):
+        """Return task comments in chronological order."""
         task = self.get_task()
         return task.comments.all().order_by("created_at", "id")
 
     def perform_create(self, serializer):
+        """Save the comment with its task and authenticated author."""
         serializer.save(task=self.get_task(), author=self.request.user)
 
 
@@ -87,6 +92,7 @@ class CommentDeleteView(generics.DestroyAPIView):
     lookup_url_kwarg = 'comment_id'
 
     def get_queryset(self):
+        """Restrict comment deletion to the task in the URL."""
         return Comment.objects.filter(
             task_id=self.kwargs['task_id']
         )
