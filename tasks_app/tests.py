@@ -31,7 +31,8 @@ class TaskAPITests(APITestCase):
         self.assertEqual(response.status_code, 201, response.data)
         self.assertEqual(response.data['assignee']['id'], self.member.id)
         self.assertEqual(response.data['comments_count'], 0)
-        self.assertEqual(Task.objects.get(pk=response.data['id']).creator, self.member)
+        task = Task.objects.get(pk=response.data['id'])
+        self.assertEqual(task.creator, self.member)
         for endpoint in ('assigned-to-me', 'reviewing'):
             response = self.client.get('/api/tasks/' + endpoint + '/')
             self.assertEqual(response.status_code, 200)
@@ -48,11 +49,15 @@ class TaskAPITests(APITestCase):
     def test_patch_and_board_change(self):
         task = self.create_task()
         url = f'/api/tasks/{task.id}/'
-        response = self.client.patch(url, {'status': 'done', 'assignee_id': None}, format='json')
+        response = self.client.patch(
+            url, {'status': 'done', 'assignee_id': None}, format='json'
+        )
         self.assertEqual(response.status_code, 200, response.data)
         self.assertIsNone(response.data['assignee'])
         self.assertEqual(response.data['status'], 'done')
-        response = self.client.patch(url, {'board': self.board.id}, format='json')
+        response = self.client.patch(
+            url, {'board': self.board.id}, format='json'
+        )
         self.assertEqual(response.status_code, 400, response.data)
 
     def test_delete_permissions(self):
@@ -68,19 +73,29 @@ class TaskAPITests(APITestCase):
     def test_outsider_denied(self):
         task = self.create_task()
         self.client.force_authenticate(self.outsider)
-        self.assertEqual(self.client.post('/api/tasks/', self.payload, format='json').status_code, 403)
-        self.assertEqual(self.client.patch(f'/api/tasks/{task.id}/', {'title': 'X'}, format='json').status_code, 403)
-        self.assertEqual(self.client.get('/api/tasks/assigned-to-me/').data, [])
+        response = self.client.post(
+            '/api/tasks/', self.payload, format='json'
+        )
+        self.assertEqual(response.status_code, 403)
+        response = self.client.patch(
+            f'/api/tasks/{task.id}/', {'title': 'X'}, format='json'
+        )
+        self.assertEqual(response.status_code, 403)
+        response = self.client.get('/api/tasks/assigned-to-me/')
+        self.assertEqual(response.data, [])
 
     def test_invalid_assignment_and_board(self):
-        response = self.client.post('/api/tasks/', {**self.payload, 'assignee_id': self.outsider.id}, format='json')
+        payload = {**self.payload, 'assignee_id': self.outsider.id}
+        response = self.client.post('/api/tasks/', payload, format='json')
         self.assertEqual(response.status_code, 400)
-        response = self.client.post('/api/tasks/', {**self.payload, 'board': 999999}, format='json')
+        payload = {**self.payload, 'board': 999999}
+        response = self.client.post('/api/tasks/', payload, format='json')
         self.assertEqual(response.status_code, 404)
 
     def test_unauthenticated(self):
         self.client.force_authenticate(user=None)
-        self.assertEqual(self.client.get('/api/tasks/reviewing/').status_code, 401)
+        response = self.client.get('/api/tasks/reviewing/')
+        self.assertEqual(response.status_code, 401)
 
     def test_owner_without_membership_cannot_create_task(self):
         self.client.force_authenticate(self.owner)
