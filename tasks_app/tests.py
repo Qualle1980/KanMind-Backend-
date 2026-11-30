@@ -108,33 +108,39 @@ class TaskAPITests(APITestCase):
 
 class CommentAPITests(APITestCase):
     def setUp(self):
+        """Prepare the comment API test environment."""
+        self.create_test_users()
+        self.create_test_board()
+        self.create_test_task()
+        self.url = f'/api/tasks/{self.task.id}/comments/'
+        self.client.force_authenticate(self.author)
+
+    def create_test_users(self):
+        """Create the users needed for permission tests."""
         self.author = User.objects.create_user(
             username='author',
             first_name='Max',
             last_name='Mustermann'
         )
-        self.owner = User.objects.create_user(
-            username='owner'
-        )
-        self.outsider = User.objects.create_user(
-            username='outsider'
-        )
+        self.owner = User.objects.create_user(username='owner')
+        self.outsider = User.objects.create_user(username='outsider')
 
+    def create_test_board(self):
+        """Create a board with the comment author as a member."""
         self.board = Board.objects.create(
             title='Test Board',
             owner=self.owner
         )
         self.board.members.add(self.author)
 
+    def create_test_task(self):
+        """Create a task for the comment tests."""
         self.task = Task.objects.create(
             board=self.board,
             creator=self.author,
             title='Test Task',
             due_date='2026-12-01'
         )
-
-        self.url = f'/api/tasks/{self.task.id}/comments/'
-        self.client.force_authenticate(self.author)
 
     def test_create_comment(self):
         response = self.client.post(
