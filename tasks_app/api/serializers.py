@@ -3,7 +3,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import NotFound, PermissionDenied
 
 from boards_app.models import Board
-from tasks_app.models import Task, Comment
+from tasks_app.models import Comment, Task
 from users_app.api.serializers import UserSummarySerializer
 
 

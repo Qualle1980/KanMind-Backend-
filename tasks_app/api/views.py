@@ -8,12 +8,13 @@ from rest_framework.exceptions import (
 )
 from rest_framework.permissions import IsAuthenticated
 
-from tasks_app.models import Task, Comment
-from .permissions import IsTaskBoardMemberOrCreator, IsCommentAuthor
+from tasks_app.models import Comment, Task
+
+from .permissions import IsCommentAuthor, IsTaskBoardMemberOrCreator
 from .serializers import (
+    CommentSerializer,
     TaskSerializer,
     TaskUpdateSerializer,
-    CommentSerializer,
 )
 
 

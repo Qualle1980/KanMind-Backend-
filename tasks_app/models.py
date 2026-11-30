@@ -63,7 +63,6 @@ class Task(models.Model):
         return self.title
 
 
-
 class Comment(models.Model):
     """A comment written by a user on a task."""
 
