@@ -130,3 +130,61 @@ class LoginAPITests(APITestCase):
         payload = {**self.payload, "email": "MAX@example.com"}
         response = self.client.post(self.url, payload, format="json")
         self.assertEqual(response.status_code, 200)
+
+
+class EmailCheckAPITests(APITestCase):
+    """Verify authenticated user lookup by email."""
+
+    def setUp(self):
+        """Create a requester and a registered user to find."""
+        self.url = "/api/email-check/"
+        requester = User.objects.create_user(username="requester")
+        self.user = User.objects.create_user(
+            username="max@example.com", email="max@example.com",
+            first_name="Max", last_name="Mustermann"
+        )
+        token = Token.objects.create(user=requester)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token.key}")
+
+    def test_existing_email(self):
+        """Return only the documented public user fields."""
+        response = self.client.get(self.url, {"email": self.user.email})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, {
+            "id": self.user.pk,
+            "email": self.user.email,
+            "fullname": "Max Mustermann",
+        })
+
+    def test_unknown_email(self):
+        """Return not found for an unregistered email address."""
+        response = self.client.get(self.url, {"email": "other@example.com"})
+        self.assertEqual(response.status_code, 404)
+
+    def test_invalid_email(self):
+        """Reject an incorrectly formatted email address."""
+        response = self.client.get(self.url, {"email": "invalid-email"})
+        self.assertEqual(response.status_code, 400)
+
+    def test_missing_email(self):
+        """Require the email query parameter."""
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 400)
+
+    def test_unauthenticated_request(self):
+        """Reject requests without an authentication token."""
+        self.client.credentials()
+        response = self.client.get(self.url, {"email": self.user.email})
+        self.assertEqual(response.status_code, 401)
+
+    def test_invalid_token(self):
+        """Reject requests with an invalid authentication token."""
+        self.client.credentials(HTTP_AUTHORIZATION="Token invalid-token")
+        response = self.client.get(self.url, {"email": self.user.email})
+        self.assertEqual(response.status_code, 401)
+
+    def test_email_case(self):
+        """Find registered users regardless of email letter case."""
+        response = self.client.get(self.url, {"email": "MAX@example.com"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["id"], self.user.pk)
