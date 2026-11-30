@@ -50,7 +50,7 @@ class TaskSerializer(TaskSummarySerializer):
         if board is None:
             raise NotFound('Board not found.')
         user = self.context['request'].user
-        if board.owner_id != user.id and not board.members.filter(pk=user.id).exists():
+        if not board.members.filter(pk=user.id).exists():
             raise PermissionDenied('You are not a member of this board.')
         return value
 

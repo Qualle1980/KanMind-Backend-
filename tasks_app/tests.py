@@ -82,12 +82,18 @@ class TaskAPITests(APITestCase):
         self.client.force_authenticate(user=None)
         self.assertEqual(self.client.get('/api/tasks/reviewing/').status_code, 401)
 
-    def test_owner_can_create_without_inviting_members(self):
+    def test_owner_without_membership_cannot_create_task(self):
         self.client.force_authenticate(self.owner)
         self.board.members.clear()
-        payload = {**self.payload, 'assignee_id': None, 'reviewer_id': None}
-        response = self.client.post('/api/tasks/', payload, format='json')
-        self.assertEqual(response.status_code, 201, response.data)
+        payload = {
+            **self.payload,
+            'assignee_id': None,
+            'reviewer_id': None
+        }
+        response = self.client.post(
+            '/api/tasks/', payload, format='json'
+        )
+        self.assertEqual(response.status_code, 403)
 
 
 class CommentAPITests(APITestCase):
