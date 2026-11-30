@@ -6,7 +6,11 @@ from rest_framework.permissions import IsAuthenticated
 
 from tasks_app.models import Task, Comment
 from .permissions import IsTaskBoardMemberOrCreator, IsCommentAuthor
-from .serializers import TaskSerializer, TaskUpdateSerializer, CommentSerializer
+from .serializers import (
+    TaskSerializer,
+    TaskUpdateSerializer,
+    CommentSerializer,
+)
 
 
 class TaskCreateView(generics.CreateAPIView):

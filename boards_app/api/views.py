@@ -3,8 +3,12 @@ from rest_framework import viewsets
 from rest_framework.permissions import IsAuthenticated
 
 from boards_app.models import Board
-from .serializers import BoardSerializer, BoardDetailSerializer, BoardUpdateSerializer
 from .permissions import IsBoardOwnerOrMember
+from .serializers import (
+    BoardSerializer,
+    BoardDetailSerializer,
+    BoardUpdateSerializer,
+)
 
 
 class BoardViewSet(viewsets.ModelViewSet):

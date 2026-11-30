@@ -13,8 +13,16 @@ from .views import (
 
 urlpatterns = [
     path('tasks/', TaskCreateView.as_view(), name='task-create'),
-    path('tasks/assigned-to-me/', TaskAssignmentListView.as_view(), name='task-assigned'),
-    path('tasks/reviewing/', TaskReviewingListView.as_view(), name='task-reviewing'),
+    path(
+        'tasks/assigned-to-me/',
+        TaskAssignmentListView.as_view(),
+        name='task-assigned',
+    ),
+    path(
+        'tasks/reviewing/',
+        TaskReviewingListView.as_view(),
+        name='task-reviewing',
+    ),
     path('tasks/<int:pk>/', TaskDetailView.as_view(), name='task-detail'),
 
     # Comment endpoints

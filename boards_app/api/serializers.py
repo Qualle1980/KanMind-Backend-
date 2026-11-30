@@ -1,10 +1,9 @@
 from rest_framework import serializers
+
 from boards_app.models import Board
-from users_app.api.serializers import UserSummarySerializer
 from tasks_app.api.serializers import TaskSummarySerializer
+from users_app.api.serializers import UserSummarySerializer
 
-
-#classes
 
 class BoardSerializer(serializers.ModelSerializer):
     """Serializer for board information."""
@@ -42,6 +41,7 @@ class BoardSerializer(serializers.ModelSerializer):
     def get_tasks_high_prio_count(self, obj):
         """Return the number of high-priority tasks."""
         return obj.tasks.filter(priority='high').count()
+
 
 class BoardDetailSerializer(serializers.ModelSerializer):
     """Return board details with members and tasks."""
