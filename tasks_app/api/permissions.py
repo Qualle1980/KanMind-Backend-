@@ -8,10 +8,7 @@ class IsTaskBoardMemberOrCreator(BasePermission):
         user = request.user
         if request.method == 'DELETE':
             return obj.creator_id == user.id or obj.board.owner_id == user.id
-        return (
-            obj.board.owner_id == user.id
-            or obj.board.members.filter(pk=user.id).exists()
-        )
+        return obj.board.members.filter(pk=user.id).exists()
 
 class IsCommentAuthor(BasePermission):
     """Allow only the author to delete a comment."""

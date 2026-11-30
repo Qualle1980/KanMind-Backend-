@@ -95,6 +95,16 @@ class TaskAPITests(APITestCase):
         )
         self.assertEqual(response.status_code, 403)
 
+    def test_owner_without_membership_cannot_update_task(self):
+        task = self.create_task()
+        self.client.force_authenticate(self.owner)
+        response = self.client.patch(
+            f'/api/tasks/{task.id}/', {'title': 'Changed'}, format='json'
+        )
+        self.assertEqual(response.status_code, 403)
+        task.refresh_from_db()
+        self.assertEqual(task.title, 'Test')
+
 
 class CommentAPITests(APITestCase):
     def setUp(self):
