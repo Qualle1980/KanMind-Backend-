@@ -31,6 +31,7 @@ class RegistrationSerializer(serializers.ModelSerializer):
         fields = ['fullname', 'email', 'password', 'repeated_password']
 
     def validate_email(self, value):
+        """Normalize the email and reject existing accounts."""
         email = value.lower()
         if User.objects.filter(email__iexact=email).exists():
             raise serializers.ValidationError('Email already registered.')
@@ -39,6 +40,7 @@ class RegistrationSerializer(serializers.ModelSerializer):
         return email
 
     def validate(self, attrs):
+        """Ensure both registration passwords match."""
         if attrs['password'] != attrs['repeated_password']:
             raise serializers.ValidationError(
                 {'repeated_password': 'Passwords do not match.'}
@@ -46,6 +48,7 @@ class RegistrationSerializer(serializers.ModelSerializer):
         return attrs
 
     def create(self, validated_data):
+        """Create a user with a hashed password and name fields."""
         fullname = validated_data.pop('fullname')
         validated_data.pop('repeated_password')
         first_name, _, last_name = fullname.partition(' ')
@@ -64,6 +67,7 @@ class LoginSerializer(serializers.Serializer):
     password = serializers.CharField(write_only=True, trim_whitespace=False)
 
     def validate(self, attrs):
+        """Authenticate the account using its email and password."""
         email = attrs['email']
         account = User.objects.filter(email__iexact=email).first()
         user = authenticate(
