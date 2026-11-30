@@ -64,7 +64,8 @@ class TaskSerializer(TaskSummarySerializer):
         """Return the board and prevent changes to its ID."""
         if self.instance is None:
             return Board.objects.get(pk=attrs['board_id'])
-        if 'board' in self.initial_data:
+        board_id = self.initial_data.get('board', self.instance.board_id)
+        if board_id != self.instance.board_id or isinstance(board_id, bool):
             raise serializers.ValidationError(
                 {'board': 'The board cannot be changed.'}
             )

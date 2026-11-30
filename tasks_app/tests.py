@@ -52,8 +52,8 @@ class TaskAPITests(APITestCase):
         response = self.client.get(f'/api/boards/{self.board.id}/')
         self.assertEqual(response.data['tasks'][0]['comments_count'], 1)
 
-    def test_patch_and_board_change(self):
-        """Allow task updates but reject changes to the board."""
+    def test_patch_task(self):
+        """Allow partial task updates and clearing the assignee."""
         task = self.create_task()
         url = f'/api/tasks/{task.id}/'
         response = self.client.patch(
@@ -62,10 +62,29 @@ class TaskAPITests(APITestCase):
         self.assertEqual(response.status_code, 200, response.data)
         self.assertIsNone(response.data['assignee'])
         self.assertEqual(response.data['status'], 'done')
+
+    def test_patch_same_board(self):
+        """Allow the original frontend to submit the current board ID."""
+        task = self.create_task()
         response = self.client.patch(
-            url, {'board': self.board.id}, format='json'
+            f'/api/tasks/{task.id}/', self.payload, format='json'
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        task.refresh_from_db()
+        self.assertEqual(task.title, self.payload['title'])
+        self.assertEqual(task.board_id, self.board.id)
+
+    def test_patch_other_board(self):
+        """Reject moving a task to another board, even as a member."""
+        task = self.create_task()
+        other = Board.objects.create(title='Other', owner=self.owner)
+        other.members.add(self.member)
+        response = self.client.patch(
+            f'/api/tasks/{task.id}/', {'board': other.id}, format='json'
         )
         self.assertEqual(response.status_code, 400, response.data)
+        task.refresh_from_db()
+        self.assertEqual(task.board_id, self.board.id)
 
     def test_delete_permissions(self):
         """Restrict task deletion to authorized users."""
